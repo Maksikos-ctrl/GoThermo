@@ -40,6 +40,100 @@ function useFileData(fileId?: string) {
   return { ref, src, failed };
 }
 
+
+// Recorded webm files have no length in their header, so the browser reports
+// Infinity and refuses to seek. Jumping to the far end once makes it work the
+// length out; then we go back to the start.
+function fixUnknownDuration(el: HTMLMediaElement, fixing: { current: boolean }) {
+  if (Number.isFinite(el.duration)) return;
+  fixing.current = true;
+  const done = () => {
+    el.removeEventListener('timeupdate', done);
+    el.currentTime = 0;
+    fixing.current = false;
+  };
+  el.addEventListener('timeupdate', done);
+  el.currentTime = 1e101;
+}
+
+const SEEK_STEP = 5;
+
+// A progress bar you can press or drag to jump anywhere; arrow keys move by 5 s.
+function SeekBar({
+  progress, onSeek, onNudge, label,
+}: {
+  progress: number;
+  onSeek: (fraction: number) => void;
+  onNudge: (seconds: number) => void;
+  label: string;
+}) {
+  const dragging = useRef(false);
+
+  const at = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (r.width <= 0) return;
+    onSeek(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)));
+  };
+
+  return (
+    <div
+      className="seek"
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(progress * 100)}
+      onPointerDown={e => {
+        dragging.current = true;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        at(e);
+      }}
+      onPointerMove={e => { if (dragging.current) at(e); }}
+      onPointerUp={e => {
+        dragging.current = false;
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
+      }}
+      onPointerCancel={() => { dragging.current = false; }}
+      onKeyDown={e => {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); onNudge(-SEEK_STEP); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); onNudge(SEEK_STEP); }
+      }}
+    >
+      <div className="seek-track">
+        <div className="seek-fill" style={{ width: `${progress * 100}%` }} />
+        <div className="seek-thumb" style={{ left: `${progress * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+// Seek helpers shared by the voice and circle players.
+function useSeek(
+  ref: React.RefObject<HTMLMediaElement>,
+  total: number,
+  setPosition: (s: number) => void,
+) {
+  const lengthOf = (el: HTMLMediaElement) => (Number.isFinite(el.duration) && el.duration > 0 ? el.duration : total);
+  const seekTo = (fraction: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const len = lengthOf(el);
+    if (!len) return;
+    el.currentTime = fraction * len;
+    setPosition(el.currentTime);
+  };
+  const nudge = (delta: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const len = lengthOf(el);
+    const t = Math.min(len || Infinity, Math.max(0, el.currentTime + delta));
+    el.currentTime = t;
+    setPosition(t);
+  };
+  return { seekTo, nudge };
+}
+
 const SPEEDS = [1, 1.5, 2];
 
 export function VoiceMessage({ message }: { message: Message }) {
@@ -50,9 +144,11 @@ export function VoiceMessage({ message }: { message: Message }) {
   const [position, setPosition] = useState(0);
   const [realDuration, setRealDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
+  const fixing = useRef(false);
 
   const total = info?.seconds ?? (realDuration || 0);
   const progress = total > 0 ? Math.min(1, position / total) : 0;
+  const { seekTo, nudge } = useSeek(audioRef, total, setPosition);
 
   const toggle = () => {
     const a = audioRef.current;
@@ -82,15 +178,7 @@ export function VoiceMessage({ message }: { message: Message }) {
         {playing ? <Pause size={18} /> : <Play size={18} />}
       </button>
       <div className="voice-body">
-        <div
-          className="voice-track"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress * 100)}
-        >
-          <div className="voice-fill" style={{ width: `${progress * 100}%` }} />
-        </div>
+        <SeekBar progress={progress} onSeek={seekTo} onNudge={nudge} label="Seek voice message" />
         <div className="voice-meta">
           <span className="voice-time">
             {failed ? 'Could not load' : formatDuration(playing || position > 0 ? position : total)}
@@ -108,8 +196,13 @@ export function VoiceMessage({ message }: { message: Message }) {
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onEnded={() => { setPlaying(false); setPosition(0); }}
-          onTimeUpdate={e => setPosition(e.currentTarget.currentTime)}
+          onTimeUpdate={e => { if (!fixing.current) setPosition(e.currentTarget.currentTime); }}
           onLoadedMetadata={e => {
+            const d = e.currentTarget.duration;
+            if (Number.isFinite(d)) setRealDuration(d);
+            else fixUnknownDuration(e.currentTarget, fixing);
+          }}
+          onDurationChange={e => {
             const d = e.currentTarget.duration;
             if (Number.isFinite(d)) setRealDuration(d);
           }}
@@ -128,9 +221,11 @@ export function CircleMessage({ message }: { message: Message }) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [realDuration, setRealDuration] = useState(0);
+  const fixing = useRef(false);
 
   const total = info?.seconds ?? (realDuration || 0);
   const progress = total > 0 ? Math.min(1, position / total) : 0;
+  const { seekTo, nudge } = useSeek(videoRef, total, setPosition);
 
   const toggle = () => {
     const v = videoRef.current;
@@ -161,8 +256,13 @@ export function CircleMessage({ message }: { message: Message }) {
             onPlay={() => setPlaying(true)}
             onPause={() => setPlaying(false)}
             onEnded={() => { setPlaying(false); setPosition(0); }}
-            onTimeUpdate={e => setPosition(e.currentTarget.currentTime)}
+            onTimeUpdate={e => { if (!fixing.current) setPosition(e.currentTarget.currentTime); }}
             onLoadedMetadata={e => {
+              const d = e.currentTarget.duration;
+              if (Number.isFinite(d)) setRealDuration(d);
+              else fixUnknownDuration(e.currentTarget, fixing);
+            }}
+            onDurationChange={e => {
               const d = e.currentTarget.duration;
               if (Number.isFinite(d)) setRealDuration(d);
             }}
@@ -180,9 +280,12 @@ export function CircleMessage({ message }: { message: Message }) {
         </svg>
         {!playing && <span className="circle-play"><Play size={28} /></span>}
       </button>
-      <span className="circle-time">
-        {failed ? 'Could not load' : formatDuration(playing || position > 0 ? position : total)}
-      </span>
+      <div className="circle-meta">
+        <span className="circle-time">
+          {failed ? 'Could not load' : formatDuration(playing || position > 0 ? position : total)}
+        </span>
+        <SeekBar progress={progress} onSeek={seekTo} onNudge={nudge} label="Seek video message" />
+      </div>
     </div>
   );
 }
