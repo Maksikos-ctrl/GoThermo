@@ -1,0 +1,174 @@
+/* Voice messages and video circles: recording panel and players. */
+
+.toolbar-right { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- recording ---------- */
+.recording-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 2px;
+}
+.recording-circle {
+  width: min(240px, 62vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #000;
+  border: 3px solid #f23f42;
+  box-shadow: 0 0 0 4px rgba(242, 63, 66, 0.2);
+}
+.recording-circle video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* mirror preview, like a selfie */
+  display: block;
+}
+.recording-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.recording-cancel {
+  background: transparent;
+  border: 0;
+  color: #f23f42;
+  cursor: pointer;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.recording-cancel:hover { background: rgba(242, 63, 66, 0.15); }
+.recording-timer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 600;
+}
+.recording-limit { opacity: 0.5; font-weight: 400; }
+.recording-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f23f42;
+  animation: recording-blink 1s ease-in-out infinite;
+}
+@keyframes recording-blink { 50% { opacity: 0.25; } }
+.recording-send { min-width: 64px; }
+
+/* ---------- voice message ---------- */
+.voice-message {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  width: min(280px, 100%);
+  padding: 8px 12px 8px 8px;
+  border-radius: 22px;
+  background: var(--bg-secondary, #2b2d31);
+  border: 1px solid var(--border-color, #3f4147);
+  text-align: left;
+}
+.voice-play {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 0;
+  background: #5865f2;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.voice-play:disabled { opacity: 0.5; cursor: default; }
+.voice-body { flex: 1 1 auto; min-width: 0; }
+.voice-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(128, 132, 142, 0.35);
+  overflow: hidden;
+}
+.voice-fill { height: 100%; background: #5865f2; transition: width 0.25s linear; }
+.voice-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #8a8f98;
+  font-variant-numeric: tabular-nums;
+}
+.voice-speed {
+  background: rgba(128, 132, 142, 0.25);
+  border: 0;
+  border-radius: 10px;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+/* ---------- video circle ---------- */
+.circle-message {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.circle-frame {
+  position: relative;
+  width: min(240px, 66vw);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #1a1d21;
+  cursor: pointer;
+}
+.circle-frame:disabled { cursor: default; }
+.circle-frame video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.circle-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.circle-ring circle { stroke: #5865f2; transition: stroke-dashoffset 0.25s linear; }
+.circle-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+.circle-time { font-size: 12px; color: #8a8f98; font-variant-numeric: tabular-nums; padding-left: 6px; }
+
+/* ---------- phones ---------- */
+@media (max-width: 768px) {
+  .composer-toolbar { gap: 4px; }
+  .toolbar-left { gap: 0; min-width: 0; }
+  .toolbar-right { gap: 0; flex: 0 0 auto; }
+  .toolbar-icon-btn { width: 40px; height: 40px; padding: 0; }
+  .message-file-attachment img { max-width: 100%; height: auto; }
+}

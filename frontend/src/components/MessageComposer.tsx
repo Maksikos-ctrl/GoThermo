@@ -1,10 +1,12 @@
 import React, { useRef, useEffect, useState, useMemo } from 'react';
-import { PenLine, Paperclip, Loader2, Smile, SendHorizontal, X, Pin, AlertTriangle } from 'lucide-react';
+import { PenLine, Paperclip, Loader2, Smile, SendHorizontal, X, Pin, AlertTriangle, Mic, Video } from 'lucide-react';
 import { EmojiPicker } from './EmojiPicker';
 import { GifPicker } from './GifPicker';
 import { api } from '../services/api';
 import '../styles/gifs.css';
 import { channelTag } from './channelName';
+import { RecordingPanel, RecordingResult } from './RecordingPanel';
+import { RecordKind, canRecord, recordingFileName } from './voiceMessage';
 
 // Same limit as the backend (uploads.go). Checked here too so a huge file is
 // rejected before it is read into memory.
@@ -73,6 +75,8 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   const [isUploading, setIsUploading] = useState(false); 
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [recording, setRecording] = useState<RecordKind | null>(null);
+  const recordingAvailable = !!onSendFile && canRecord();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const emojiPopupRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null); 
@@ -191,6 +195,12 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
       window.removeEventListener('drop', onDrop);
     };
   }, [onSendFile]);
+
+  const finishRecording = (kind: RecordKind, r: RecordingResult) => {
+    setRecording(null);
+    const name = recordingFileName(kind, r.mime, r.seconds);
+    void sendFiles([new File([r.blob], name, { type: r.mime })]);
+  };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -341,7 +351,16 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
         </div>
       )}
       
-      <div className="composer-input-wrapper" style={{ position: 'relative' }}>
+      {recording && (
+        <RecordingPanel
+          kind={recording}
+          onCancel={() => setRecording(null)}
+          onDone={r => finishRecording(recording, r)}
+          onError={setUploadError}
+        />
+      )}
+
+      <div className="composer-input-wrapper" style={{ position: 'relative', display: recording ? 'none' : undefined }}>
         <textarea
           ref={textareaRef}
           placeholder={`Message ${channelTag(currentChannel, currentUser)}`}
@@ -403,7 +422,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
         )}
       </div>
       
-      <div className="composer-toolbar">
+      <div className="composer-toolbar" style={recording ? { display: 'none' } : undefined}>
         <div className="toolbar-left">
           <button 
             className={`toolbar-icon-btn ${isPostMode ? 'active-icon' : ''}`}
@@ -470,6 +489,27 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
           </div>
         </div>
         
+        <div className="toolbar-right">
+        {recordingAvailable && (
+          <>
+            <button
+              className="toolbar-icon-btn"
+              onClick={() => setRecording('circle')}
+              title="Record a video message"
+              aria-label="Record video message"
+            >
+              <Video size={18} />
+            </button>
+            <button
+              className="toolbar-icon-btn"
+              onClick={() => setRecording('voice')}
+              title="Record a voice message"
+              aria-label="Record voice message"
+            >
+              <Mic size={18} />
+            </button>
+          </>
+        )}
         <button 
           className="send-button"
           onClick={onSend}
@@ -479,6 +519,7 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
         >
           <SendHorizontal size={18} />
         </button>
+        </div>
       </div>
     </div>
   );

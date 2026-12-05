@@ -9,6 +9,8 @@ import { ReportMenu } from './ReportMenu';
 import { DecisionMenu } from './DecisionMenu';
 import { EmojiPicker } from './EmojiPicker';
 import { ImageViewer } from './ImageViewer';
+import { CircleMessage, VoiceMessage } from './MediaPlayers';
+import { mediaInfo } from './voiceMessage';
 import { api } from '../services/api'; 
 import { formatLastReply, replyLabel } from './threadState';
 import { useThreadUnread } from './threadExtras';
@@ -405,6 +407,13 @@ function CallLogBubble({ message, isOwnMessage }: { message: Message; isOwnMessa
 
 
 function FileAttachment({ message }: { message: Message }) {
+  const kind = mediaInfo(message.fileName, message.mimeType)?.kind;
+  if (kind === 'voice') return <VoiceMessage message={message} />;
+  if (kind === 'circle') return <CircleMessage message={message} />;
+  return <FileAttachmentBase message={message} />;
+}
+
+function FileAttachmentBase({ message }: { message: Message }) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -491,7 +500,7 @@ function FileAttachment({ message }: { message: Message }) {
             alt={message.fileName}
             onClick={() => setViewing(true)}
             style={{
-              maxWidth: '320px',
+              maxWidth: 'min(320px, 100%)',
               maxHeight: '320px',
               borderRadius: '8px',
               cursor: 'pointer',
