@@ -8,6 +8,7 @@ import { MessageText } from './MessageText';
 import { ReportMenu } from './ReportMenu';
 import { DecisionMenu } from './DecisionMenu';
 import { EmojiPicker } from './EmojiPicker';
+import { ImageViewer } from './ImageViewer';
 import { api } from '../services/api'; 
 import { formatLastReply, replyLabel } from './threadState';
 import { useThreadUnread } from './threadExtras';
@@ -407,6 +408,7 @@ function FileAttachment({ message }: { message: Message }) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [viewing, setViewing] = useState(false);
 
   const isImage = (message.mimeType || '').startsWith('image/');
 
@@ -487,7 +489,7 @@ function FileAttachment({ message }: { message: Message }) {
           <img
             src={dataUrl}
             alt={message.fileName}
-            onClick={handleDownload}
+            onClick={() => setViewing(true)}
             style={{
               maxWidth: '320px',
               maxHeight: '320px',
@@ -495,7 +497,16 @@ function FileAttachment({ message }: { message: Message }) {
               cursor: 'pointer',
               display: 'block',
             }}
-            title={`${message.fileName} (${formatSize(message.fileSize)}) — click to download`}
+            title={`${message.fileName} (${formatSize(message.fileSize)}) — click to open`}
+          />
+        )}
+        {viewing && dataUrl && (
+          <ImageViewer
+            src={dataUrl}
+            name={message.fileName}
+            caption={formatSize(message.fileSize)}
+            onDownload={handleDownload}
+            onClose={() => setViewing(false)}
           />
         )}
       </div>
